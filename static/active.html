@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主动 ETF 看板（本地版）</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/echarts.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>主动 ETF 看板（本地版）<a href="/" style="font-size:13px;font-weight:normal;margin-left:12px">→ 国家队看板</a></h1>
+    <div class="tags">
+      <span class="tag" id="tagFunds">基金数：--</span>
+      <span class="tag" id="tagPcf">PCF：--</span>
+      <span class="tag" id="tagDaily">日度：--</span>
+      <span class="tag" id="tagPipe">管线：--</span>
+      <span class="tag" id="tagHealth" style="display:none"></span>
+      <button id="btnRefresh" type="button">立即刷新</button>
+    </div>
+    <div class="task-banner" id="taskBanner" style="display:none"></div>
+    <details class="task-panel" id="taskPanel">
+      <summary id="taskPanelSum" class="task-sum">每日任务：加载中…</summary>
+      <table class="task-table">
+        <thead><tr>
+          <th>任务</th><th>调度</th><th>最近运行</th><th>状态</th><th>说明</th>
+        </tr></thead>
+        <tbody id="taskTable"></tbody>
+      </table>
+    </details>
+    <nav>
+      <a href="#pOverview">① 总览</a>
+      <a href="#pTop">② 重仓股</a>
+      <a href="#pDiff">③ 持仓变动</a>
+      <a href="#pFund">④ 单基金透视</a>
+      <a href="#pFlow">⑤ 资金与仓位</a>
+      <a href="#pEvents">⑥ 时间线</a>
+      <a href="#pMeta">⑦ 口径与数据健康</a>
+      <a href="#pReport">⑧ 研判与复盘</a>
+    </nav>
+  </header>
+
+  <section class="part" id="pOverview">
+    <h2 class="pt">第一部分 · 总览</h2>
+    <section class="table-wrap">
+      <div class="chart-head">
+        <h3>全部主动 ETF（点击行进入单基金透视）</h3>
+      </div>
+      <div class="mtable" id="tblFunds"></div>
+      <div class="hint">成交额/净流入为最近交易日数据；盘中价格为实时快照。PCF 列：✓=已入库，—=未抓到（深市部分公司适配中）。</div>
+    </section>
+  </section>
+
+  <section class="part" id="pTop">
+    <h2 class="pt">第二部分 · 重仓股</h2>
+    <div class="sub">跨全部主动 ETF 的合计持仓（按 当日总份额÷最小申赎单位 放大到基金层面），可切换为单只 ETF。
+      点击行查看个股全景：哪些基金持有、合计持股变动、股价。</div>
+    <div class="toolbar">
+      <select id="topFundSel"><option value="">全部 ETF 合计</option></select>
+      <a class="csv" id="topCsvLink" href="/api/aetf/export/holdings_top.csv" download>下载 CSV</a>
+    </div>
+    <section class="table-wrap">
+      <h3 id="topTitle">重仓股榜（--）</h3>
+      <div class="mtable" id="tblTop"></div>
+    </section>
+  </section>
+
+  <section class="part" id="pDiff">
+    <h2 class="pt">第三部分 · 持仓变动</h2>
+    <div class="toolbar">
+      <select id="diffDateSel"></select>
+      <span class="sub" id="diffSub">--</span>
+    </div>
+    <div class="grid4">
+      <section class="table-wrap"><h3>新进</h3><div class="mtable" id="tblDiffNew"></div></section>
+      <section class="table-wrap"><h3>增持</h3><div class="mtable" id="tblDiffUp"></div></section>
+      <section class="table-wrap"><h3>减持</h3><div class="mtable" id="tblDiffDown"></div></section>
+      <section class="table-wrap"><h3>清仓</h3><div class="mtable" id="tblDiffOut"></div></section>
+    </div>
+  </section>
+
+  <section class="part" id="pFund">
+    <h2 class="pt">第四部分 · 单基金透视</h2>
+    <div class="toolbar">
+      <select id="fundSel"></select>
+    </div>
+    <section class="table-wrap">
+      <h3 id="fundInfo">--</h3>
+      <div class="hint" id="fundHead"></div>
+      <div class="mtable" id="tblPcf"></div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart" id="chartFundDaily"></div>
+    </section>
+  </section>
+
+  <section class="part" id="pFlow">
+    <h2 class="pt">第五部分 · 资金与仓位</h2>
+    <section class="chart-wrap">
+      <div class="chart" id="chartFlow"></div>
+      <div class="hint">红柱=净申购，绿柱=净赎回；仓位 = Σ(PCF成分股数×价格) ÷ 最小申赎单位净值（估算）。</div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart" id="chartPosition"></div>
+      <div class="hint" id="posHint"></div>
+    </section>
+  </section>
+
+  <section class="part" id="pEvents">
+    <h2 class="pt">第六部分 · 时间线</h2>
+    <section class="table-wrap">
+      <div class="mtable" id="tblEvents"></div>
+    </section>
+  </section>
+
+  <section class="part" id="pMeta">
+    <h2 class="pt">第七部分 · 口径与数据健康</h2>
+    <details open>
+      <summary>口径说明</summary>
+      <div class="method-body">
+        <h4>持仓（PCF）</h4>
+        <p>沪市来自上交所官方接口（成分表 + 头部 XML）；深市来自基金公司官网「申购赎回清单」
+        （逐家适配，失败标缺不阻塞）。PCF 每交易日开市前发布，反映 T-1 日终持仓。
+        基金层面股数 = PCF 每单位股数 ×（当日总份额 ÷ 最小申赎单位）。</p>
+        <h4>份额与净流入</h4>
+        <p>与国家队看板同口径：交易所官方按日份额（清算口径）优先，快照份额仅当日临时使用；
+        估算净流入 = (当日份额 − 前日份额) × 当日均价。</p>
+        <h4>自校准</h4>
+        <p>Σ(成分股数×昨收) + 预估现金 ≈ 最小申赎单位净值，偏差 &gt;1% 记入数据健康。</p>
+        <h4>免责声明</h4>
+        <p>客观数据仅供参考，不构成投资建议。</p>
+      </div>
+    </details>
+    <section class="table-wrap">
+      <h3>数据健康（最近一次校验未通过项）</h3>
+      <div class="mtable" id="tblChecks"></div>
+    </section>
+  </section>
+
+  <section class="part" id="pReport">
+    <h2 class="pt">第八部分 · 研判与复盘</h2>
+    <div class="sub">每交易日收盘后由 AI 根据当日申赎/持仓/资金变化生成研判（含可证伪的后市观察点）；
+      每周六自动复盘命中情况并更新策略。历史全部持久化。</div>
+    <section class="table-wrap">
+      <h3>当前策略<span class="hint" id="strategyMtime"></span></h3>
+      <div class="md-body" id="strategyBody">策略文件尚未生成（首次周末复盘后自动建立）。</div>
+    </section>
+    <section class="table-wrap">
+      <h3>报告时间线</h3>
+      <div id="reportList"></div>
+    </section>
+  </section>
+
+  <footer class="page-footer">
+    数据来源：上交所/深交所官方、基金公司官网、东方财富（行情/档案）、腾讯/新浪（备用）。
+    关键数据多源交叉验证。客观数据仅供参考，不构成投资建议。
+  </footer>
+</div>
+
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span id="drawerTitle">个股全景</span>
+    <button id="drawerClose" type="button">关闭</button>
+  </div>
+  <div class="drawer-body">
+    <div class="hint" id="drawerHint">加载中…</div>
+    <div class="mtable" id="tblStockFunds"></div>
+    <div class="chart" id="chartStock"></div>
+  </div>
+</aside>
+
+<script src="/static/active.js"></script>
+</body>
+</html>

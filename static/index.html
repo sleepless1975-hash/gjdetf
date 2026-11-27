@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>国家队重点 ETF 资金看板（本地版）</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/echarts.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>国家队重点 ETF 资金看板（本地版）<a href="/active" style="font-size:13px;font-weight:normal;margin-left:12px">→ 主动 ETF 看板</a></h1>
+    <div class="tags" id="statusTags">
+      <span class="tag" id="tagPhase">阶段：--</span>
+      <span class="tag" id="tagDaily">日度：--</span>
+      <span class="tag" id="tagNf">净流入：--</span>
+      <span class="tag" id="tagMinute">分钟：--</span>
+      <span class="tag" id="tagPipe">管线：--</span>
+      <span class="tag" id="tagCountdown" style="display:none"></span>
+      <button id="btnRefresh" type="button">立即刷新</button>
+      <button id="btnPause" type="button">暂停自动刷新</button>
+    </div>
+    <div class="task-banner" id="taskBanner" style="display:none"></div>
+    <details class="task-panel" id="taskPanel">
+      <summary id="taskPanelSum">每日任务：加载中…</summary>
+      <table class="task-table">
+        <thead><tr>
+          <th>任务</th><th>调度</th><th>最近运行</th><th>状态</th><th>说明</th>
+        </tr></thead>
+        <tbody id="taskTable"></tbody>
+      </table>
+    </details>
+    <nav>
+      <a href="#part1">① 盘中分钟观测</a>
+      <a href="#part2">② 放量信号</a>
+      <a href="#partDist">③ 出货信号监测</a>
+      <a href="#part3">④ 日度资金全景</a>
+      <a href="#part4">⑤ 方法论</a>
+    </nav>
+  </header>
+
+  <section class="part" id="part1">
+    <h2 class="pt">第一部分 · 盘中分钟观测</h2>
+
+    <section class="chart-wrap">
+      <div class="chart-head">
+        <h3>20只ETF分钟成交额与上证综指分时</h3>
+        <span class="ov-group">
+          <button class="ov-btn" id="ovSup" type="button">叠加放量日均值</button>
+          <button class="ov-btn" id="ovNor" type="button">叠加常态日均值</button>
+        </span>
+        <a class="csv" href="/api/export/minutes_today.csv" download>下载 CSV</a>
+      </div>
+      <div class="chart" id="chartMinute"></div>
+      <div class="hint">按住鼠标左/右键拖动可框选区间求和；滚轮缩放，底部滑块平移。<span id="ovNote"></span></div>
+    </section>
+
+    <section class="chart-wrap">
+      <div class="chart-head">
+        <h3>分钟累计成交额（今日 / 对比日 / 近20日均值）</h3>
+        <select id="cumDate"><option value="">选择对比日期</option></select>
+      </div>
+      <div class="chart" id="chartCum"></div>
+    </section>
+
+    <section class="table-wrap">
+      <div class="chart-head">
+        <h3>单只ETF当日表现（按成交额降序，点击行查看明细）</h3>
+        <a class="csv" href="/api/export/etf_table.csv" download>下载 CSV</a>
+      </div>
+      <div class="tscroll">
+        <table>
+          <thead><tr>
+            <th>代码</th><th>名称</th><th class="num">当日成交额(亿)</th><th class="num">占比</th><th class="num">涨跌幅</th>
+          </tr></thead>
+          <tbody id="etfTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <section class="part" id="part2">
+    <h2 class="pt">第二部分 · 放量信号</h2>
+    <div class="sub">
+      放量日 = 单日净流入超过阈值；阈值口径可切换：静态 100 亿（申赎/估算口径）或滚动 P95（前 250 个交易日的 95% 分位，样本不足 60 日不判定）。列表同时收录单日净流出 ≤ -50 亿的赎回日。
+    </div>
+    <div class="toolbar">
+      <label class="seg"><input type="radio" name="supMode" value="static" checked><span>静态100亿</span></label>
+      <label class="seg"><input type="radio" name="supMode" value="rolling"><span>滚动P95</span></label>
+      <button id="btnAlert" type="button">开启放量/出货提醒</button>
+      <a class="csv" id="supportCsv" href="/api/export/support.csv?mode=static" download>下载 CSV</a>
+    </div>
+    <section class="chart-wrap">
+      <div class="chart" id="chartSupAmt"></div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart" id="chartSupNf"></div>
+    </section>
+    <section class="table-wrap">
+      <h3 id="supportTableTitle">放量日 / 赎回日列表</h3>
+      <div class="hint" id="supportCountNote"></div>
+      <div class="tscroll">
+        <table>
+          <thead><tr>
+            <th>日期</th><th>类型</th><th class="num">成交额(亿)</th><th class="num">净流入(亿)</th><th class="num">当时阈值(亿)</th>
+          </tr></thead>
+          <tbody id="supportTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <section class="part" id="partDist">
+    <h2 class="pt">第三部分 · 出货信号监测</h2>
+    <div class="sub">
+      出货信号 = 代理指标，无法归因到具体持有人。国家队减持的两条可观测路径：①一级市场赎回 → 份额净流出（强信号）；②二级市场卖出 → 成交额放大+收跌+折价扩大组合（嫌疑信号）。最终确认只能等基金定期报告的持有人披露（滞后 2~6 个月）。
+    </div>
+    <div class="toolbar">
+      <label class="seg"><input type="radio" name="distMode" value="static" checked><span>静态100亿</span></label>
+      <label class="seg"><input type="radio" name="distMode" value="rolling"><span>滚动P95</span></label>
+      <a class="csv" id="distCsv" href="/api/export/distflow.csv?mode=static" download>下载 CSV</a>
+    </div>
+    <section class="chart-wrap">
+      <div class="chart-head"><h3>日度净流入与反向放量日（深色描边 = 净流出超阈值）</h3></div>
+      <div class="chart" id="chartDistNf"></div>
+      <div class="hint">红柱=净申购，绿柱=净赎回，深色描边=单日赎回超50亿（赎回监控线），黑色描边=反向放量日；按住鼠标左/右键拖动可框选区间求和。</div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart-head"><h3>篮子折溢价率（%，按成交额加权 / 等权）</h3></div>
+      <div class="chart" id="chartDistPrem"></div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart-head"><h3>尾盘（14:30后）成交占比（%，橙柱 = 超 P90）</h3></div>
+      <div class="chart" id="chartDistTail"></div>
+    </section>
+    <section class="table-wrap">
+      <h3>综合嫌疑日（最新在前）</h3>
+      <div class="hint" id="distThreshNote"></div>
+      <div class="tscroll">
+        <table>
+          <thead><tr>
+            <th>日期</th><th class="num">成交额(亿)</th><th class="num">净流入(亿)</th>
+            <th class="num">折溢价(%)</th><th class="num">尾盘占比(%)</th><th>口径</th><th>触发原因</th>
+          </tr></thead>
+          <tbody id="distTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <section class="part" id="part3">
+    <h2 class="pt">第四部分 · 日度资金全景</h2>
+    <section class="chart-wrap">
+      <div class="chart-head">
+        <h3>20只ETF日度成交额与上证综指</h3>
+        <a class="csv" href="/api/export/daily.csv" download>下载 CSV</a>
+      </div>
+      <div class="chart" id="chartDAmt"></div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart" id="chartDNf"></div>
+      <div class="hint">红柱=净申购，绿柱=净赎回，深色描边=单日赎回超50亿（赎回监控线）；按住鼠标左/右键拖动可框选区间求和。</div>
+    </section>
+    <section class="chart-wrap">
+      <div class="chart-head">
+        <h3>2026年以来 全市场宽基ETF日度净流入（分类堆积）与累计净流入</h3>
+        <a class="csv" href="/api/export/broad.csv" download>下载 CSV</a>
+      </div>
+      <div class="chart tall" id="chartBroad"></div>
+    </section>
+    <section class="table-wrap">
+      <h3>最近一个月 · 各类宽基ETF日度净流入（亿元，红=净申购 / 绿=净赎回，颜色深浅按当列相对大小）</h3>
+      <div class="tscroll"><table id="broadTable"></table></div>
+    </section>
+  </section>
+
+  <section class="part" id="part4">
+    <h2 class="pt">第五部分 · 方法论与口径说明</h2>
+    <details id="methodology">
+      <summary>点击展开方法论与口径说明</summary>
+      <div class="method-body">
+        <h4>篮子</h4>
+        <p>2026-10-15 换仓后的 20 只重点宽基 ETF，是国家队护盘的主要场内通道；名单可配置（config.json）。</p>
+        <h4>放量日判定</h4>
+        <p>静态口径：当日净流入 &gt; 100 亿；滚动口径：超过前 250 个交易日的 P95 分位（至少 60 个历史日才判定）。与原站不同，本版不剔除任何行情区间（原站剔除了 2024-09-24~10-18 与 2026-01-14~01-30），924 行情等极端放量日完整保留。</p>
+        <h4>净流入口径</h4>
+        <p>2026-11-04 及之前为 Choice 官方申赎数据；之后为份额估算：(当日总份额 − 前一交易日总份额) × 当日均价（成交额 ÷ 成交量）。自 2026-11-18 起，份额优先采用沪深交易所官方按日归档（清算口径），行情快照份额（东财/腾讯，滞后 T+1~T+2）仅在官方当日未发布时临时使用、官方发布后自动覆盖；当日盘中/清算前的实时值为暂定值（份额暂无变动显示为 0），以当晚清算后重算为准。估算与官方申赎口径存在小偏差（申赎按当日净值成交，均价为近似）。页面上以徽标区分两种口径。</p>
+        <h4>分钟数据</h4>
+        <p>东财实时分钟线逐日落库；近 20 日均值线为真实 1 分钟数据的算术平均（非插值近似）。</p>
+        <h4>全市场宽基</h4>
+        <p>按基金名称关键词归类（启发式），仅含宽基，行业/主题 ETF 不计入。</p>
+        <h4>交易时间判定</h4>
+        <p>以服务端交易日历为准（指数日 K 存在性），节假日不会空转刷新。</p>
+        <h4>出货信号</h4>
+        <p>出货信号是代理指标，无法归因到具体持有人。国家队减持的两条可观测路径：①一级市场赎回 → 份额净流出（强信号，反向放量日判定与放量信号对称：静态 = 当日净流入 &lt; -100 亿，滚动 = 低于前 250 个交易日的 P5 分位）；②二级市场卖出 → 成交额放大（≥P90）+ 收跌 + 折价扩大（加权折溢价 ≤ -0.3%）组合（嫌疑信号）。尾盘成交占比（14:30 后成交额 ÷ 全天）超过历史 P90 作为辅助观察项。日度净流入图中设有 -50 亿赎回监控线（可在 config.json 调整），单日净流出超过该值的交易日以深色描边标注。最终确认只能等基金定期报告的持有人披露，滞后 2~6 个月。</p>
+        <h4>免责声明</h4>
+        <p>数据均为客观数据，仅供参考，不构成投资建议。</p>
+      </div>
+    </details>
+  </section>
+
+  <footer class="page-footer">
+    数据来源：沪深交易所官方（ETF 按日份额归档）、东方财富（实时行情）、腾讯/新浪（备用行情）、Choice（历史申赎种子，截至 2026-11-04）。关键数据经多源交叉验证。客观数据仅供参考，不构成投资建议。
+  </footer>
+</div>
+
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span id="drawerTitle">ETF 明细</span>
+    <button id="drawerClose" type="button">关闭</button>
+  </div>
+  <div class="drawer-body">
+    <div class="hint" id="drawerHint">加载中…</div>
+    <div class="chart" id="chartEtfMinute"></div>
+    <div class="chart" id="chartEtfDaily"></div>
+  </div>
+</aside>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
